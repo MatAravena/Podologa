@@ -59,7 +59,7 @@ def _build_confirmation_html(nombre: str, servicio: str, fecha: str, hora: str) 
     <!-- Footer -->
     <tr>
       <td style="padding:20px 40px;border-top:1px solid #f3e8e8;text-align:center;color:#9ca3af;font-size:.75rem;">
-        Santiago, Chile &nbsp;·&nbsp; +56 9 XXXX XXXX &nbsp;·&nbsp;
+        Santiago, Chile &nbsp;·&nbsp; +56 9 8233 7030 &nbsp;·&nbsp;
         <a href="{settings.APP_URL}" style="color:#d4697e;text-decoration:none;">libelula.cl</a>
       </td>
     </tr>

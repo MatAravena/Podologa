@@ -29,7 +29,7 @@
     {
       "id": "precios",
       "keywords": ["precio", "precios", "costo", "cuánto vale", "cuanto cuesta", "valor", "tarifa"],
-      "response": "Los precios varían según el servicio. Para conocer los valores actualizados, escríbenos directamente o visita nuestra web en https://libelula.cl\n\nTambién puedes llamarnos al +56 9 XXXX XXXX.",
+      "response": "Los precios varían según el servicio. Para conocer los valores actualizados, escríbenos directamente o visita nuestra web en https://libelula.cl\n\nTambién puedes llamarnos al +56 9 8233 7030.",
       "priority": 2
     },
     {
@@ -63,5 +63,5 @@
       "priority": 4
     }
   ],
-  "default_response": "Gracias por escribirnos. Por favor, escríbenos al +56 9 XXXX XXXX o visita https://libelula.cl para más información."
+  "default_response": "Gracias por escribirnos. Por favor, escríbenos al +56 9 8233 7030 o visita https://libelula.cl para más información."
 }
