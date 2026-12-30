@@ -17,8 +17,13 @@
         <span class="cf-brand__name">Libélula — Podología y Terapias</span>
       </div>
 
-      <!-- Already answered (this session or previously) -->
-      @if (yaRespondida) {
+      @if (cerrada) {
+        <mat-icon class="cf-icon cf-icon--muted" aria-hidden="true">event_busy</mat-icon>
+        <h1 class="cf-title">Esta cita ya no está activa</h1>
+        <p class="cf-text">Fue cancelada o ya se realizó. Si tienes dudas, contáctate con Libélula.</p>
+        <a mat-stroked-button routerLink="/reservas" class="cf-btn cf-btn--outline">Reservar otra hora</a>
+      } @else if (yaRespondida) {
+        <!-- Already answered (this session or previously) -->
         @if (c.paciente_confirmo) {
           <mat-icon class="cf-icon cf-icon--ok" aria-hidden="true">check_circle</mat-icon>
           <h1 class="cf-title">¡Gracias, {{ c.paciente_nombre }}!</h1>

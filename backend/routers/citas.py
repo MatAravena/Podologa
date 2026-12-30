@@ -275,6 +275,11 @@ def responder_confirmacion(
 ):
     """Patient confirms (asistira=True) or cancels (asistira=False) their attendance."""
     cita = _cita_por_token(token, db)
+    # An old link must not revive a cita the admin closed: its slot may already be rebooked.
+    # Patients can still change their own "no" to a "yes".
+    cancelada_por_admin = cita.estado == EstadoCita.CANCELADA and cita.paciente_confirmo is not False
+    if cancelada_por_admin or cita.estado == EstadoCita.COMPLETADA:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La cita ya no está activa")
 
     cita.paciente_confirmo = payload.asistira
     cita.confirmacion_respondida_at = datetime.now(timezone.utc)

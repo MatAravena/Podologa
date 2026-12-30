@@ -98,12 +98,33 @@
                     <span class="ag-badge ag-badge--sync" title="Sincronizada con Google Calendar">
                       <mat-icon>event_available</mat-icon> En calendario
                     </span>
-                  } @else {
+                  } @else if (c.estado !== 'cancelada') {
                     <span class="ag-badge ag-badge--nosync" title="No está en Google Calendar">
                       <mat-icon>event_busy</mat-icon> Sin sincronizar
                     </span>
                   }
                 </div>
+
+                @if (c.estado !== 'cancelada' && (c.estado !== 'completada' || !c.sincronizada_calendar)) {
+                  <div class="ag-cita__acciones">
+                    @if (!c.sincronizada_calendar) {
+                      <button mat-button [disabled]="busy() !== null" (click)="sincronizar(c)"
+                        [attr.aria-label]="'Sincronizar con Google Calendar la cita de ' + c.paciente_nombre">
+                        <mat-icon>sync</mat-icon> Sincronizar
+                      </button>
+                    }
+                    @if (c.estado !== 'completada') {
+                      <button mat-button [disabled]="busy() !== null" (click)="completar(c)"
+                        [attr.aria-label]="'Completar la cita de ' + c.paciente_nombre">
+                        <mat-icon>done_all</mat-icon> Completar
+                      </button>
+                      <button mat-button class="ag-cita__cancelar" [disabled]="busy() !== null" (click)="cancelar(c)"
+                        [attr.aria-label]="'Cancelar la cita de ' + c.paciente_nombre">
+                        <mat-icon>close</mat-icon> Cancelar
+                      </button>
+                    }
+                  </div>
+                }
               </article>
             }
           </div>

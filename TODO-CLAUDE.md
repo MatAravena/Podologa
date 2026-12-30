@@ -546,9 +546,9 @@ La agenda de la podóloga ES Google Calendar (esa fue siempre la idea). Hoy la c
 - [ ] Generar el `GOOGLE_REFRESH_TOKEN` una vez con `scripts/gcal_auth.py` y setearlo en Railway.
 
 **Mejoras de confiabilidad (código)**
-- [ ] **Job de reconciliación** en `scheduler.py`: buscar citas futuras con `google_event_id IS NULL` y estado != cancelada, y reintentar `create_event`; persistir el id al lograrlo. Esto es la verdadera "garantía".
+- [x] **Job de reconciliación** en `scheduler.py`: buscar citas futuras con `google_event_id IS NULL` y estado != cancelada, y reintentar `create_event`; persistir el id al lograrlo. Esto es la verdadera "garantía".
 - [ ] **Alerta de fallo**: si la sincronización falla, registrar en un campo/log visible (ej. `calendar_sync_error`) y/o notificar al admin, en vez de fallar en silencio.
-- [ ] **Endpoint admin** `POST /admin/citas/{id}/sync-calendar` para forzar manualmente la creación del evento de una cita puntual.
+- [x] **Endpoint admin** `POST /admin/citas/{id}/sync-calendar` para forzar manualmente la creación del evento de una cita puntual.
 - [ ] **Healthcheck** opcional: endpoint admin que confirme que las credenciales de Calendar son válidas (hace un get trivial a la API).
 
 ### ✅ Panel Admin — Agenda de Citas (`/admin/citas`) — COMPLETADO
@@ -557,7 +557,7 @@ Aunque la agenda principal es Google Calendar, una vista propia permite ver el e
 **Backend**
 - [x] Endpoint `GET /admin/citas` — listar citas con filtros (`desde`/`hasta`/`estado`), datos de paciente y servicio aplanados (`CitaAdminOut`)
 - [x] Respuesta incluye: `estado`, `paciente_confirmo`, `sincronizada_calendar` (de `google_event_id`), `confirmacion_48h_enviada`/`24h_enviada`
-- [~] (Opcional) Cambiar estado manualmente — ya existe `PATCH /citas/{id}/estado`; falta botón en UI
+- [x] Cambiar estado manualmente — `PATCH /citas/{id}/estado`, con botones en la agenda
 
 **Frontend — panel admin**
 - [x] Ruta `/admin/citas` (lazy, `adminAuthGuard`) + link "Citas" en `AdminNavbarComponent`
@@ -565,8 +565,8 @@ Aunque la agenda principal es Google Calendar, una vista propia permite ver el e
 - [x] **Badge de confirmación del paciente**: ✓ asistirá / ✗ no asistirá / ⏳ sin responder
 - [x] **Badge de sincronización con Calendar**: ✓ en calendario / ⚠ sin sincronizar
 - [x] Filtros por fecha (desde/hasta) y estado; orden por fecha/hora
-- [ ] (Opcional) Botón "Forzar sincronización" por cita (depende del endpoint de reconciliación, aún pendiente)
-- [ ] (Opcional) Botón para cambiar estado (completada/cancelada) desde la agenda
+- [x] Botón "Sincronizar" por cita (solo si no está en Calendar)
+- [x] Botones "Completar" / "Cancelar" desde la agenda; el link de confirmación ya no reactiva una cita cerrada (409)
 
 ---
 

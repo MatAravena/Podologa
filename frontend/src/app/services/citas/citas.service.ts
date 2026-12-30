@@ -41,4 +41,16 @@ export class CitasService {
     if (filtro.estado) params = params.set('estado', filtro.estado);
     return this.http.get<CitaAdmin[]>(`${this.base}/admin/citas`, { params });
   }
+
+  /** PATCH /citas/{id}/estado — also removes the Calendar event when cancelling */
+  cambiarEstado(id: number, estado: EstadoCita): Observable<{ estado: EstadoCita; google_event_id: string | null }> {
+    return this.http.patch<{ estado: EstadoCita; google_event_id: string | null }>(
+      `${this.base}/citas/${id}/estado`, { estado });
+  }
+
+  /** POST /admin/citas/{id}/sync-calendar — create/update the Calendar event now */
+  sincronizar(id: number): Observable<{ sincronizada_calendar: boolean }> {
+    return this.http.post<{ sincronizada_calendar: boolean }>(
+      `${this.base}/admin/citas/${id}/sync-calendar`, {});
+  }
 }

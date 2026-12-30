@@ -54,6 +54,16 @@ describe('ConfirmarComponent', () => {
     expect(component.notFound()).toBe(false);
   });
 
+  it('offers no answer buttons once the podiatrist closed the cita', () => {
+    setup('tok123');
+    http.expectOne(`${API}/citas/confirmar/tok123`)
+      .flush({ ...CITA, estado: 'cancelada', paciente_confirmo: true });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('ya no está activa');
+    expect(el.querySelector('button')).toBeNull();
+  });
+
   it('shows notFound when the token is missing', () => {
     setup(null);
     http.expectNone(`${API}/citas/confirmar/`);

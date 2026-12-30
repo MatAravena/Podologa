@@ -7,10 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule }   from '@angular/material/icon';
-import { catchError, of } from 'rxjs';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Observable, catchError, of } from 'rxjs';
 
+import { AdminAuthService } from '../admin-auth/admin-auth.service';
 import { AdminNavbarComponent } from '../admin-auth/admin-navbar/admin-navbar.component';
 import { CitasService, CitaAdmin, EstadoCita } from '../../services/citas/citas.service';
 
@@ -23,6 +26,7 @@ interface EstadoOpcion { value: EstadoCita | ''; label: string; }
     DatePipe,
     MatButtonModule,
     MatIconModule,
+    MatSnackBarModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-citas.component.html',
@@ -30,9 +34,13 @@ interface EstadoOpcion { value: EstadoCita | ''; label: string; }
 })
 export class AdminCitasComponent implements OnInit {
   private readonly citasService = inject(CitasService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly auth  = inject(AdminAuthService);
 
   readonly citas   = signal<CitaAdmin[]>([]);
   readonly loading = signal(true);
+  /** Id of the cita with a request in flight (its buttons are disabled). */
+  readonly busy    = signal<number | null>(null);
 
   // Filters — date/estado hit the backend; name filters client-side (instant).
   readonly desde  = signal('');
@@ -93,6 +101,56 @@ export class AdminCitasComponent implements OnInit {
     this.estado.set('');
     this.nombre.set('');
     this.load();
+  }
+
+  completar(c: CitaAdmin): void {
+    this.cambiarEstado(c, 'completada', 'Cita completada.');
+  }
+
+  cancelar(c: CitaAdmin): void {
+    const ok = confirm(
+      `¿Cancelar la cita de ${c.paciente_nombre} (${c.fecha}, ${this.hora(c)})?\n` +
+      'Se eliminará de Google Calendar. El paciente no recibe un aviso automático.'
+    );
+    if (ok) this.cambiarEstado(c, 'cancelada', 'Cita cancelada.');
+  }
+
+  sincronizar(c: CitaAdmin): void {
+    this.run(c, this.citasService.sincronizar(c.id), 'Cita sincronizada con Google Calendar.',
+      r => ({ sincronizada_calendar: r.sincronizada_calendar }));
+  }
+
+  private cambiarEstado(c: CitaAdmin, estado: EstadoCita, mensaje: string): void {
+    this.run(c, this.citasService.cambiarEstado(c.id, estado), mensaje, r => ({
+      estado: r.estado,
+      // Cancelling removes the event; if that failed the id is still there.
+      sincronizada_calendar: r.estado === 'cancelada' ? !!r.google_event_id : c.sincronizada_calendar,
+    }));
+  }
+
+  /** Run a request for one cita and patch it in place, keeping the scroll position. */
+  private run<T>(c: CitaAdmin, req: Observable<T>, mensaje: string, cambios: (r: T) => Partial<CitaAdmin>): void {
+    if (this.busy() !== null) return;
+    this.busy.set(c.id);
+    req.subscribe({
+      next: r => {
+        this.busy.set(null);
+        this.citas.update(list => list.map(x => x.id === c.id ? { ...x, ...cambios(r) } : x));
+        this.snack.open(mensaje, 'Cerrar', { duration: 3000 });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.busy.set(null);
+        const expirada = err.status === 401;
+        // The API explains 4xx/5xx in Spanish in `detail` (e.g. Calendar not configured).
+        const detail: unknown = err.error?.detail;
+        this.snack.open(
+          expirada ? 'Sesión expirada. Inicia sesión de nuevo.'
+            : typeof detail === 'string' ? detail : 'No se pudo actualizar la cita.',
+          'Cerrar', { duration: 4000 }
+        );
+        if (expirada) this.auth.logout();
+      },
+    });
   }
 
   hora(c: CitaAdmin): string {

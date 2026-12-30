@@ -198,6 +198,26 @@ class TestActualizarEstado:
         resp = client.patch("/citas/9999/estado", json={"estado": "cancelada"}, headers=auth_headers)
         assert resp.status_code == 404
 
+    def test_rejects_unknown_estado(self, client, auth_headers, db):
+        cita = _seed_cita(db, _seed_servicio(db))
+        resp = client.patch(f"/citas/{cita.id}/estado", json={"estado": "otro"}, headers=auth_headers)
+        assert resp.status_code == 422
+
+    def test_completing_keeps_calendar_event(self, client, auth_headers, db):
+        cita = _seed_cita(db, _seed_servicio(db))
+        cita.google_event_id = "evt-1"
+        db.commit()
+        with patch("routers.citas.calendar_service") as cal:
+            resp = client.patch(f"/citas/{cita.id}/estado", json={"estado": "completada"}, headers=auth_headers)
+            cal.delete_event.assert_not_called()
+        assert resp.json()["google_event_id"] == "evt-1"
+
+    def test_admin_cancel_wins_over_patient_confirmation(self, client, auth_headers, db):
+        cita = _seed_cita(db, _seed_servicio(db), confirm_token="tok-ok")
+        client.post("/citas/confirmar/tok-ok", json={"asistira": True})
+        client.patch(f"/citas/{cita.id}/estado", json={"estado": "cancelada"}, headers=auth_headers)
+        assert client.post("/citas/confirmar/tok-ok", json={"asistira": True}).status_code == 409
+
 
 def _seed_cita(db, servicio, *, confirm_token=None, fecha_offset=3):
     p = Paciente(nombre="Test Paciente", email="pac@test.cl", telefono="+56912345678")
@@ -259,6 +279,18 @@ class TestConfirmacion:
         db.refresh(cita)
         assert cita.estado == EstadoCita.CANCELADA
         assert cita.paciente_confirmo is False
+
+    @pytest.mark.parametrize("estado", [EstadoCita.CANCELADA, EstadoCita.COMPLETADA])
+    def test_link_no_reactiva_cita_cerrada(self, client, db, estado):
+        cita = _seed_cita(db, _seed_servicio(db), confirm_token="tok-old")
+        cita.estado = estado
+        db.commit()
+
+        assert client.post("/citas/confirmar/tok-old", json={"asistira": True}).status_code == 409
+
+        db.refresh(cita)
+        assert cita.estado == estado
+        assert cita.paciente_confirmo is None
 
 
 class TestPrecioFinalConPromo:

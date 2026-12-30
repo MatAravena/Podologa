@@ -35,7 +35,7 @@ def _send_confirmaciones() -> None:
 
     - 48h before: send the confirmation request once (any pending/confirmed cita).
     - 24h before: send a follow-up ONLY if the patient hasn't responded yet.
-    Cancelled citas and those already answered are skipped.
+    Cancelled or completed citas and those already answered are skipped.
     """
     today = date.today()
     en_48h = today + timedelta(days=2)
@@ -47,7 +47,7 @@ def _send_confirmaciones() -> None:
             db.query(Cita)
             .filter(
                 Cita.fecha.in_([en_48h, en_24h]),
-                Cita.estado != EstadoCita.CANCELADA,
+                Cita.estado.notin_([EstadoCita.CANCELADA, EstadoCita.COMPLETADA]),
             )
             .all()
         )

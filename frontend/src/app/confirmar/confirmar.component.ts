@@ -52,6 +52,12 @@ export class ConfirmarComponent implements OnInit {
     return this.resultado() !== null || this.cita()?.paciente_confirmo != null;
   }
 
+  /** Closed by the podiatrist: the link can no longer change it. */
+  get cerrada(): boolean {
+    const c = this.cita();
+    return c?.estado === 'completada' || (c?.estado === 'cancelada' && c.paciente_confirmo !== false);
+  }
+
   responder(asistira: boolean): void {
     if (this.saving()) return;
     this.saving.set(true);

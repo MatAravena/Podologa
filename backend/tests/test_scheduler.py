@@ -64,8 +64,9 @@ class TestSendConfirmaciones:
         assert refreshed.confirmacion_48h_enviada is True
         assert refreshed.confirm_token  # generated on demand
 
-    def test_skips_cancelled(self, db, servicio, paciente):
-        _cita(db, servicio, paciente, dias=2, estado=EstadoCita.CANCELADA)
+    @pytest.mark.parametrize("estado", [EstadoCita.CANCELADA, EstadoCita.COMPLETADA])
+    def test_skips_closed(self, db, servicio, paciente, estado):
+        _cita(db, servicio, paciente, dias=2, estado=estado)
 
         with patch.object(scheduler, "SessionLocal", TestingSessionLocal), \
              patch.object(scheduler, "send_confirmacion_request") as send:
