@@ -13,6 +13,7 @@ from sqlalchemy import (
     Numeric,
     ForeignKey,
     Enum,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
@@ -103,6 +104,8 @@ class Cita(TimestampMixin, Base):
         index=True,
     )
     google_event_id = Column(String(255), unique=True, nullable=True)
+    # True = la cita cambió de horario y el evento de Google aún no
+    calendar_pendiente = Column(Boolean, default=False, server_default=false(), nullable=False)
     precio_final = Column(Integer, nullable=True)        # set when a promo discount is applied
     promocion_id = Column(Integer, ForeignKey("promociones.id", ondelete="SET NULL"), nullable=True, index=True)
 

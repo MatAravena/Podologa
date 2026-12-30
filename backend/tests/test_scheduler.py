@@ -127,3 +127,61 @@ class TestSendReminders:
 
         wa.assert_not_called()
         email.assert_not_called()
+
+
+class TestReconciliarCalendar:
+    def _run(self, create_event, configured=True):
+        with patch.object(scheduler, "SessionLocal", TestingSessionLocal), \
+             patch.object(scheduler, "calendar_configured", return_value=configured), \
+             patch("routers.citas.calendar_service") as cal:
+            cal.find_event.return_value = None
+            cal.create_event.side_effect = create_event
+            scheduler._reconciliar_calendar()
+        return cal.create_event
+
+    def test_retries_only_future_unsynced_active_citas(self, db, servicio, paciente):
+        pendiente = _cita(db, servicio, paciente, dias=3)
+        _cita(db, servicio, paciente, dias=-2)
+        _cita(db, servicio, paciente, dias=3, estado=EstadoCita.CANCELADA)
+        _cita(db, servicio, paciente, dias=3, google_event_id="evt-old")
+
+        create = self._run(["evt-new"])
+
+        create.assert_called_once()
+        db.refresh(pendiente)
+        assert pendiente.google_event_id == "evt-new"
+
+    def test_one_failure_does_not_stop_the_rest(self, db, servicio, paciente, caplog):
+        falla = _cita(db, servicio, paciente, dias=3)
+        explota = _cita(db, servicio, paciente, dias=4)
+        ok = _cita(db, servicio, paciente, dias=5)
+
+        self._run([None, RuntimeError("boom"), "evt-ok"])
+
+        for c in (falla, explota, ok):
+            db.refresh(c)
+        assert falla.google_event_id is None
+        assert explota.google_event_id is None
+        assert ok.google_event_id == "evt-ok"
+        assert f"cita {falla.id}" in caplog.text
+        assert f"cita {explota.id}" in caplog.text
+
+    def test_does_nothing_when_not_configured(self, db, servicio, paciente):
+        _cita(db, servicio, paciente, dias=3)
+        self._run([], configured=False).assert_not_called()
+
+    def test_retries_failed_cancellations_and_reschedules(self, db, servicio, paciente):
+        cancelada = _cita(db, servicio, paciente, dias=3, estado=EstadoCita.CANCELADA, google_event_id="evt-c")
+        movida = _cita(db, servicio, paciente, dias=4, google_event_id="evt-m", calendar_pendiente=True)
+
+        with patch.object(scheduler, "SessionLocal", TestingSessionLocal), \
+             patch.object(scheduler, "calendar_configured", return_value=True), \
+             patch("routers.citas.calendar_service") as cal:
+            scheduler._reconciliar_calendar()
+            cal.delete_event.assert_called_once_with("evt-c")
+            assert cal.update_event.call_args.args == ("evt-m",)
+
+        db.refresh(cancelada)
+        db.refresh(movida)
+        assert cancelada.google_event_id is None
+        assert movida.calendar_pendiente is False

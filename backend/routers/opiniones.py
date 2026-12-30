@@ -7,14 +7,24 @@ from sqlalchemy.orm import Session
 from auth import get_current_admin
 from database import get_db
 from models import Opinion, User
-from schemas import OpinionCreate, OpinionOut, OpinionUpdate
+from schemas import OpinionCreate, OpinionOut, OpinionPublicaOut, OpinionUpdate
 
 router = APIRouter(prefix="/opiniones", tags=["opiniones"])
+admin_router = APIRouter(prefix="/admin/opiniones", tags=["opiniones-admin"])
 
 
-@router.get("", response_model=List[OpinionOut])
+@router.get("", response_model=List[OpinionPublicaOut])
 def listar_opiniones(db: Session = Depends(get_db)):
     return db.query(Opinion).order_by(Opinion.created_at.desc(), Opinion.id.desc()).all()
+
+
+@admin_router.get("", response_model=List[OpinionOut])
+def listar_opiniones_admin(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    """Same list, with the authors' email and phone."""
+    return listar_opiniones(db)
 
 
 @router.post("", response_model=OpinionOut, status_code=status.HTTP_201_CREATED)

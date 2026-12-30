@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 
-import { OpinionesService, Opinion } from './opiniones.service';
+import { OpinionesService, Opinion, OpinionPublica } from './opiniones.service';
 import { environment } from '../../../environments/environment';
 
 const MOCK: Opinion = {
@@ -26,9 +26,18 @@ describe('OpinionesService', () => {
   afterEach(() => httpMock.verify());
 
   it('listar should GET /opiniones', () => {
-    let result: Opinion[] | undefined;
+    let result: OpinionPublica[] | undefined;
     service.listar().subscribe(r => (result = r));
     const req = httpMock.expectOne(`${environment.apiUrl}/opiniones`);
+    expect(req.request.method).toBe('GET');
+    req.flush([MOCK]);
+    expect(result).toEqual([MOCK]);
+  });
+
+  it('listarAdmin should GET /admin/opiniones', () => {
+    let result: Opinion[] | undefined;
+    service.listarAdmin().subscribe(r => (result = r));
+    const req = httpMock.expectOne(`${environment.apiUrl}/admin/opiniones`);
     expect(req.request.method).toBe('GET');
     req.flush([MOCK]);
     expect(result).toEqual([MOCK]);

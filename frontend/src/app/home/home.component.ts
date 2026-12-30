@@ -25,7 +25,7 @@ import { MatFormFieldModule} from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 
-import { OpinionesService, Opinion } from '../services/opiniones/opiniones.service';
+import { OpinionesService, OpinionPublica } from '../services/opiniones/opiniones.service';
 import { ServiciosService, Servicio as ServicioApi } from '../services/servicios/servicios.service';
 import { ContactoService }     from '../services/contacto/contacto.service';
 import { AppIconComponent }    from '../shared/icon/app-icon.component';
@@ -140,7 +140,7 @@ export class HomeComponent implements OnInit {
   });
 
   // ── Opiniones (real data from the backend) ───────────────────────
-  private readonly _opiniones = signal<Opinion[]>([]);
+  private readonly _opiniones = signal<OpinionPublica[]>([]);
 
   /** Opinions mapped to the card view model, newest first. */
   readonly testimonios = computed<TestimonioView[]>(() => {
@@ -200,7 +200,7 @@ export class HomeComponent implements OnInit {
     });
 
     this.opinionesService.listar().pipe(
-      catchError(() => of([] as Opinion[]))
+      catchError(() => of([] as OpinionPublica[]))
     ).subscribe(list => this._opiniones.set(list));
   }
 

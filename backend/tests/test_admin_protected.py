@@ -9,6 +9,7 @@ For each endpoint we verify:
 Fixtures (client, auth_headers, admin_user, db) come from conftest.py.
 """
 from datetime import date, time, timedelta
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy.orm import Session
@@ -208,7 +209,8 @@ class TestGaleria:
 
     def test_delete_with_auth(self, client, auth_headers, db):
         post = _make_galeria_post(db)
-        r = client.delete(f"/galeria/{post.id}", headers=auth_headers)
+        with patch("routers.galeria._delete_from_cloudinary"):  # never hit the real account
+            r = client.delete(f"/galeria/{post.id}", headers=auth_headers)
         assert r.status_code == 204
 
     def test_generar_caption_requires_auth(self, client, db):

@@ -15,6 +15,7 @@ Usage:
 """
 
 import logging
+import unicodedata
 from datetime import datetime, timedelta, date, time
 
 from config import settings
@@ -22,6 +23,7 @@ from config import settings
 log = logging.getLogger(__name__)
 
 _SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+_TIMEZONE = "America/Santiago"
 
 
 def _is_configured() -> bool:
@@ -56,15 +58,16 @@ def _build_service():
         return None
 
 
-def _dt_str(d: date, t: time) -> str:
-    """Return RFC3339 datetime string in local time (no timezone info — Calendar uses calendarTimeZone)."""
-    dt = datetime.combine(d, t)
-    return dt.isoformat()
+def _event_time(d: date, t: time, offset_min: int = 0) -> dict:
+    """Event start/end in clinic time. Google rejects a dateTime with no offset or timeZone."""
+    dt = datetime.combine(d, t) + timedelta(minutes=offset_min)
+    return {"dateTime": dt.isoformat(), "timeZone": _TIMEZONE}
 
 
-def _end_dt_str(d: date, t: time, duracion_min: int) -> str:
-    dt = datetime.combine(d, t) + timedelta(minutes=duracion_min)
-    return dt.isoformat()
+def _words(text: str) -> set[str]:
+    """Lowercase words without accents, skipping short ones like "de"."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return {w for w in plain.split() if len(w) > 2}
 
 
 class GoogleCalendarService:
@@ -90,8 +93,8 @@ class GoogleCalendarService:
             body = {
                 "summary": f"Cita — {paciente_nombre}",
                 "description": f"Servicio: {servicio_nombre}" + (f"\nNotas: {notas}" if notas else ""),
-                "start": {"dateTime": _dt_str(fecha, hora)},
-                "end":   {"dateTime": _end_dt_str(fecha, hora, duracion_min)},
+                "start": _event_time(fecha, hora),
+                "end":   _event_time(fecha, hora, duracion_min),
                 "reminders": {
                     "useDefault": False,
                     "overrides": [
@@ -106,6 +109,32 @@ class GoogleCalendarService:
         except Exception as exc:
             log.error("Failed to create calendar event: %s", exc)
             return None
+
+    def find_event(self, fecha: date, hora: time, paciente_nombre: str) -> str | None:
+        """ID of an event starting at that time whose title has part of the patient's name.
+
+        Raises if Google can't be queried, so callers don't take it for "no event".
+        """
+        if not _is_configured():
+            return None
+        service = _build_service()
+        if not service:
+            return None
+        inicio = datetime.combine(fecha, hora).isoformat()[:16]
+        # UTC window wide enough for the whole clinic day; timeZone makes Google answer in clinic time.
+        items = service.events().list(
+            calendarId=self._calendar_id,
+            timeMin=f"{fecha}T00:00:00Z",
+            timeMax=f"{fecha + timedelta(days=2)}T00:00:00Z",
+            timeZone=_TIMEZONE,
+            singleEvents=True,
+        ).execute().get("items", [])
+        nombre = _words(paciente_nombre)
+        for event in items:
+            empieza = event.get("start", {}).get("dateTime", "")[:16]
+            if empieza == inicio and nombre & _words(event.get("summary", "")):
+                return event["id"]
+        return None
 
     def update_event(
         self,
@@ -122,8 +151,8 @@ class GoogleCalendarService:
             return False
         try:
             event = service.events().get(calendarId=self._calendar_id, eventId=event_id).execute()
-            event["start"] = {"dateTime": _dt_str(fecha, hora)}
-            event["end"]   = {"dateTime": _end_dt_str(fecha, hora, duracion_min)}
+            event["start"] = _event_time(fecha, hora)
+            event["end"]   = _event_time(fecha, hora, duracion_min)
             service.events().update(calendarId=self._calendar_id, eventId=event_id, body=event).execute()
             log.info("Google Calendar event updated: %s", event_id)
             return True
@@ -143,6 +172,8 @@ class GoogleCalendarService:
             log.info("Google Calendar event deleted: %s", event_id)
             return True
         except Exception as exc:
+            if getattr(getattr(exc, "resp", None), "status", None) == 410:  # already deleted
+                return True
             log.error("Failed to delete calendar event %s: %s", event_id, exc)
             return False
 

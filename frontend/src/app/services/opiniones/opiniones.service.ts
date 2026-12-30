@@ -18,6 +18,9 @@ export interface Opinion {
   updated_at: string;
 }
 
+/** Public list item (`OpinionPublicaOut`): no contact details. */
+export type OpinionPublica = Omit<Opinion, 'email' | 'telefono'>;
+
 /** Payload accepted by `POST /opiniones` (`OpinionCreate`). */
 export interface OpinionCreatePayload {
   nombre: string;
@@ -45,8 +48,13 @@ export class OpinionesService {
   private readonly base = environment.apiUrl;
 
   /** GET /opiniones — public list, newest first. */
-  listar(): Observable<Opinion[]> {
-    return this.http.get<Opinion[]>(`${this.base}/opiniones`);
+  listar(): Observable<OpinionPublica[]> {
+    return this.http.get<OpinionPublica[]>(`${this.base}/opiniones`);
+  }
+
+  /** GET /admin/opiniones — admin only; includes email and phone. */
+  listarAdmin(): Observable<Opinion[]> {
+    return this.http.get<Opinion[]>(`${this.base}/admin/opiniones`);
   }
 
   /** POST /opiniones — public; a visitor leaves a review. */

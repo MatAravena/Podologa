@@ -36,7 +36,7 @@ describe('AdminOpinionesComponent', () => {
     fixture = TestBed.createComponent(AdminOpinionesComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    httpMock.expectOne(`${environment.apiUrl}/opiniones`).flush(MOCK_OPINIONES);
+    httpMock.expectOne(`${environment.apiUrl}/admin/opiniones`).flush(MOCK_OPINIONES);
   });
 
   afterEach(() => httpMock.verify());

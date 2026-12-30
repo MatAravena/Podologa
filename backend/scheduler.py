@@ -1,24 +1,31 @@
 """
-Background scheduler for daily tasks.
+Background scheduler for recurring tasks.
 
 Currently handles:
   - WhatsApp reminders sent ~24h before each confirmed appointment
   - Email reminders sent ~24h before each confirmed appointment
+  - Google Calendar retry: creates, moves or deletes events that failed to sync
 
 Uses APScheduler (add to requirements.txt).
 Starts automatically when the FastAPI app starts.
 """
+import logging
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from database import SessionLocal
+from integrations.google_calendar import _is_configured as calendar_configured
 from notifications.citas_notify import send_confirmacion_request
 from notifications.mailer import send_reminder
 from models import Cita, EstadoCita
+from routers.citas import sync_cita
 from whatsapp.cloud_api import send_text
+
+log = logging.getLogger(__name__)
 
 scheduler = AsyncIOScheduler(timezone="America/Santiago")
 
@@ -142,8 +149,47 @@ def _send_reminders() -> None:
         db.close()
 
 
+def _reconciliar_calendar() -> None:
+    """Every 15 min: retry upcoming citas whose event is missing, not moved or not deleted."""
+    if not calendar_configured():
+        return
+    hoy = datetime.now(scheduler.timezone).date()  # clinic date; the server runs in UTC
+    cancelada = Cita.estado == EstadoCita.CANCELADA
+    db: Session = SessionLocal()
+    try:
+        ids = [
+            cita_id
+            for (cita_id,) in db.query(Cita.id)
+            .filter(
+                Cita.fecha >= hoy,
+                or_(
+                    and_(cancelada, Cita.google_event_id.isnot(None)),
+                    and_(~cancelada, or_(Cita.google_event_id.is_(None), Cita.calendar_pendiente)),
+                ),
+            )
+            .order_by(Cita.fecha, Cita.hora)
+        ]
+        for cita_id in ids:
+            try:
+                if not sync_cita(db, cita_id):
+                    log.warning("Calendar sync failed for cita %s, will retry", cita_id)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Calendar sync failed for cita %s, will retry: %s", cita_id, exc)
+    finally:
+        db.close()
+
+
 def start_scheduler() -> None:
     """Register jobs and start the scheduler. Call once on app startup."""
+    if not calendar_configured():
+        log.warning("Google Calendar is not configured: citas will not be synced")
+    scheduler.add_job(
+        _reconciliar_calendar,
+        trigger="interval",
+        minutes=15,
+        id="calendar_reconciliacion",
+        replace_existing=True,
+    )
     scheduler.add_job(
         _send_reminders,
         trigger="cron",

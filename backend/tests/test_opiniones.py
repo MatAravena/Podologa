@@ -36,6 +36,30 @@ class TestListarOpiniones:
         assert nombres[0] == "Segundo"
 
 
+class TestDatosDeContacto:
+    def _seed(self, db):
+        op = _seed_opinion(db)
+        op.email, op.telefono = "ana@test.cl", "+56911112222"
+        db.commit()
+
+    def test_public_list_hides_contact_details(self, client, db):
+        self._seed(db)
+        resp = client.get("/opiniones")
+        assert resp.json()[0]["nombre"] == "Ana"
+        assert "email" not in resp.json()[0]
+        assert "telefono" not in resp.json()[0]
+        assert "ana@test.cl" not in resp.text
+
+    def test_admin_list_includes_them(self, client, db, auth_headers):
+        self._seed(db)
+        body = client.get("/admin/opiniones", headers=auth_headers).json()
+        assert body[0]["email"] == "ana@test.cl"
+        assert body[0]["telefono"] == "+56911112222"
+
+    def test_admin_list_requires_auth(self, client):
+        assert client.get("/admin/opiniones").status_code == 401
+
+
 class TestCrearOpinion:
     def test_creates_valid_opinion(self, client):
         payload = {

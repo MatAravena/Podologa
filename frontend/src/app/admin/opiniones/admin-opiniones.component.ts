@@ -69,7 +69,7 @@ export class AdminOpinionesComponent implements OnInit {
   }
 
   private loadOpiniones(): void {
-    this.opinionesService.listar().pipe(
+    this.opinionesService.listarAdmin().pipe(
       catchError(() => of([] as OpinionApi[]))
     ).subscribe(list => {
       this.opiniones.set(list);

@@ -195,7 +195,19 @@ class CitaUpdate(BaseModel):
     google_event_id: str | None = None
 
 
+class CitaReservadaOut(ORMBase):
+    """Reply to the public booking form. Never add patient data: anyone can book with any email."""
+    id: int
+    fecha: date
+    hora: time
+    duracion: int
+    estado: EstadoCita
+    precio_final: int | None
+    servicio: ServicioOut | None
+
+
 class CitaOut(ORMBase):
+    """Includes the patient's private data: admin endpoints only."""
     id: int
     fecha: date
     hora: time
@@ -228,7 +240,7 @@ class CitaAdminOut(ORMBase):
     paciente_confirmo: bool | None
     confirmacion_48h_enviada: bool
     confirmacion_24h_enviada: bool
-    sincronizada_calendar: bool  # True if google_event_id is set
+    sincronizada_calendar: bool  # has an event, at the current date/time
 
 
 # ─── GaleriaPost ──────────────────────────────────────────────────────────────
@@ -386,15 +398,20 @@ class OpinionCreate(BaseModel):
         return v
 
 
-class OpinionOut(ORMBase):
+class OpinionPublicaOut(ORMBase):
+    """Public list. Never add contact details here."""
     id: int
     nombre: str
     apellido: str
-    email: str | None
-    telefono: str | None
     foto_url: str | None
     texto: str
     puntuacion: Decimal
     servicios_ids: str | None  # raw JSON text from DB
     created_at: datetime
     updated_at: datetime
+
+
+class OpinionOut(OpinionPublicaOut):
+    """Adds contact details: for admins, and for the author right after posting."""
+    email: str | None
+    telefono: str | None
