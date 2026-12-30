@@ -153,9 +153,104 @@ describe('AdminGaleriaComponent', () => {
     expect(component.posts().some(p => p.id === 1)).toBe(false);
   });
 
+  it('deletePost keeps the post and says so when the request fails', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.deletePost(MOCK_POSTS[0]);
+    httpMock.expectOne(`${GAL}/1`).flush(null, { status: 500, statusText: 'x' });
+    expect(component.posts().some(p => p.id === 1)).toBe(true);
+    expect(component.deleting()).toBeNull();
+    expect(document.body.textContent).toContain('No se pudo eliminar el post');
+    expect(document.body.textContent).not.toContain('Post eliminado');
+  });
+
   it('deletePost does nothing when confirm is cancelled', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     component.deletePost(MOCK_POSTS[0]);
     httpMock.expectNone(`${GAL}/1`);
+  });
+
+  // ── Edit ──────────────────────────────────────────────────────────
+
+  function pickFile(type: string): File {
+    const file = new File([new Uint8Array([1])], 'nuevo', { type });
+    component.onFileChange({ target: { files: [file], value: 'x' } } as unknown as Event);
+    return file;
+  }
+
+  it('the edit button opens the form with the current post', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    Element.prototype.scrollIntoView = vi.fn();  // not implemented in the test DOM
+    fixture.detectChanges();
+    (el.querySelector('[aria-label="Editar Post 1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.form.getRawValue()).toMatchObject({ titulo: 'Post 1', descripcion: 'Desc uno' });
+    expect(component.preview()).toContain('/uploads/img1.jpg');
+    expect(el.textContent).toContain('Editar publicación');
+    expect(el.textContent).toContain('no en Facebook ni Instagram');
+    expect(el.querySelector('mat-checkbox')).toBeNull();
+  });
+
+  it('saves the texts without sending a file, and updates the list', () => {
+    component.startEdit(MOCK_POSTS[0]);
+    component.form.patchValue({ titulo: 'Editado', descripcion: '' });
+    component.onSubmit();
+
+    const req = httpMock.expectOne(`${GAL}/1`);
+    expect(req.request.method).toBe('PATCH');
+    const body = req.request.body as FormData;
+    expect([body.get('titulo'), body.get('descripcion'), body.has('file')]).toEqual(['Editado', '', false]);
+    req.flush({ ...MOCK_POSTS[0], titulo: 'Editado', descripcion: null });
+
+    expect(component.posts().map(p => p.titulo)).toEqual(['Editado', 'Post 2']);
+    expect(component.editing()).toBeNull();
+    expect(component.preview()).toBeNull();
+  });
+
+  it('sends the new file when one is chosen', () => {
+    component.startEdit(MOCK_POSTS[0]);
+    pickFile('video/mp4');
+    expect(component.previewIsVideo()).toBe(true);
+    component.onSubmit();
+    const req = httpMock.expectOne(`${GAL}/1`);
+    expect((req.request.body as FormData).get('file')).toBeInstanceOf(File);
+    req.flush(MOCK_POSTS[0]);
+  });
+
+  it('keeps the form open with the changes when saving fails', () => {
+    component.startEdit(MOCK_POSTS[0]);
+    component.form.patchValue({ titulo: 'Editado' });
+    component.onSubmit();
+    httpMock.expectOne(`${GAL}/1`).flush(null, { status: 500, statusText: 'x' });
+    expect(component.editing()?.id).toBe(1);
+    expect(component.form.value.titulo).toBe('Editado');
+    expect(component.uploading()).toBe(false);
+    expect(component.posts()[0].titulo).toBe('Post 1');
+  });
+
+  it('does not save an invalid title', () => {
+    component.startEdit(MOCK_POSTS[0]);
+    component.form.patchValue({ titulo: '' });
+    component.onSubmit();
+    httpMock.expectNone(`${GAL}/1`);
+  });
+
+  it('cancelling drops the chosen file, so the next edit does not send it', () => {
+    component.startEdit(MOCK_POSTS[0]);
+    pickFile('image/png');
+    component.resetForm();
+    component.startEdit(MOCK_POSTS[1]);
+    component.onSubmit();
+    const req = httpMock.expectOne(`${GAL}/2`);
+    expect((req.request.body as FormData).has('file')).toBe(false);
+    req.flush(MOCK_POSTS[1]);
+  });
+
+  it('closes the form when the post being edited is deleted', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.startEdit(MOCK_POSTS[0]);
+    component.deletePost(MOCK_POSTS[0]);
+    httpMock.expectOne(`${GAL}/1`).flush(null);
+    expect(component.editing()).toBeNull();
   });
 });

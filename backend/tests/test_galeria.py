@@ -29,6 +29,7 @@ def post(db):
 def test_admin_actions_require_auth(client):
     assert client.post("/galeria/1/publicar").status_code == 401
     assert client.delete("/galeria/1").status_code == 401
+    assert client.patch("/galeria/1", data={"titulo": "Hola"}).status_code == 401
 
 
 # ── List ───────────────────────────────────────────────────────────────────────
@@ -87,6 +88,73 @@ def test_crear_post_with_publicar_runs_social(client, auth_headers, db):
     assert post.published is True
     assert post.fb_post_id == "fb1"
     assert post.ig_post_id == "ig1"
+
+
+# ── Edit ───────────────────────────────────────────────────────────────────────
+
+NUEVA_FOTO = {"file": ("n.jpg", b"\xff\xd8\xff", "image/jpeg")}
+
+
+def test_editar_textos_keeps_file_and_social_state(client, auth_headers, db, post):
+    post.published, post.fb_post_id = True, "fb1"
+    db.commit()
+    with patch("routers.galeria._upload_to_cloudinary") as up, \
+         patch("routers.galeria._delete_from_cloudinary") as rm, \
+         patch("routers.galeria.publish_to_all_accounts") as pub:
+        resp = client.patch(
+            f"/galeria/{post.id}", data={"titulo": "Título nuevo", "descripcion": ""}, headers=auth_headers,
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["titulo"], body["descripcion"]) == ("Título nuevo", None)
+    assert body["media_url"] == "https://cdn/podologa/galeria/abc.jpg"
+    assert (body["published"], body["fb_post_id"]) == (True, "fb1")
+    for fn in (up, rm, pub):
+        fn.assert_not_called()
+
+
+def test_editar_replaces_file_and_deletes_the_old_one(client, auth_headers, post):
+    with patch("routers.galeria._upload_to_cloudinary", return_value=("https://cdn/n.mp4", "video")), \
+         patch("routers.galeria._delete_from_cloudinary") as rm:
+        resp = client.patch(
+            f"/galeria/{post.id}", data={"titulo": "Con video"}, files=NUEVA_FOTO, headers=auth_headers,
+        )
+    assert (resp.json()["media_url"], resp.json()["media_type"]) == ("https://cdn/n.mp4", "video")
+    rm.assert_called_once_with("https://cdn/podologa/galeria/abc.jpg", "image")
+
+
+def test_editar_failed_upload_keeps_everything(client, auth_headers, db, post):
+    with patch("routers.galeria.cloudinary.uploader.upload", side_effect=OSError("sin red")), \
+         patch("routers.galeria._delete_from_cloudinary") as rm:
+        resp = client.patch(
+            f"/galeria/{post.id}", data={"titulo": "Otro"}, files=NUEVA_FOTO, headers=auth_headers,
+        )
+    assert resp.status_code == 500
+    rm.assert_not_called()
+    db.refresh(post)
+    assert (post.titulo, post.media_url) == ("Atención podológica", "https://cdn/podologa/galeria/abc.jpg")
+
+
+def test_editar_succeeds_even_if_old_file_cannot_be_deleted(client, auth_headers, post):
+    with patch("routers.galeria._upload_to_cloudinary", return_value=("https://cdn/n.jpg", "image")), \
+         patch("routers.galeria._delete_from_cloudinary", side_effect=OSError("sin red")):
+        resp = client.patch(
+            f"/galeria/{post.id}", data={"titulo": "Otro"}, files=NUEVA_FOTO, headers=auth_headers,
+        )
+    assert resp.status_code == 200
+
+
+@pytest.mark.parametrize("data,files,code", [
+    ({"titulo": "x"}, None, 422),
+    ({"titulo": "Nota"}, {"file": ("a.txt", b"hola", "text/plain")}, 415),
+])
+def test_editar_rejects_bad_input(client, auth_headers, post, data, files, code):
+    resp = client.patch(f"/galeria/{post.id}", data=data, files=files, headers=auth_headers)
+    assert resp.status_code == code
+
+
+def test_editar_404(client, auth_headers):
+    assert client.patch("/galeria/9999", data={"titulo": "Hola"}, headers=auth_headers).status_code == 404
 
 
 # ── Caption ────────────────────────────────────────────────────────────────────

@@ -158,6 +158,36 @@ def crear_post(
     return post
 
 
+@router.patch("/{post_id}", response_model=GaleriaPostOut)
+def editar_post(
+    post_id: int,
+    titulo: str      = Form(..., min_length=2, max_length=255),
+    descripcion: str = Form(default=""),
+    file: UploadFile | None = File(default=None),
+    db: Session      = Depends(get_db),
+    _admin: User     = Depends(get_current_admin),
+):
+    """Edit the site's copy. Posts already on Facebook/Instagram are not changed there."""
+    post = db.query(GaleriaPost).filter(GaleriaPost.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post no encontrado")
+
+    anterior = (post.media_url, post.media_type)
+    post.titulo = titulo
+    post.descripcion = descripcion or None
+    if file:
+        post.media_url, post.media_type = _upload_to_cloudinary(file)
+    db.commit()
+    db.refresh(post)
+
+    if file:  # only once the new file is saved, so a failure never loses the old one
+        try:
+            _delete_from_cloudinary(*anterior)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Old file of post %s was not deleted from Cloudinary: %s", post_id, exc)
+    return post
+
+
 @router.post("/{post_id}/generar-caption", response_model=CaptionOut)
 def generar_caption_ia(
     post_id: int,

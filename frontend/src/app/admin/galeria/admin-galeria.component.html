@@ -8,15 +8,19 @@
   <main class="admin-content">
 
     <!-- Upload form -->
-    <section class="upload-section" aria-label="Subir nuevo contenido">
-      <h2 class="upload-section__title">Subir foto o video</h2>
+    <section class="upload-section" aria-label="Subir o editar contenido" #formulario>
+      <h2 class="upload-section__title">{{ editing() ? 'Editar publicación' : 'Subir foto o video' }}</h2>
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="upload-form">
 
         <!-- File drop zone -->
         <label class="file-drop" [class.file-drop--has-preview]="preview()">
           @if (preview()) {
-            <img [src]="preview()!" alt="Vista previa" class="file-drop__preview" />
+            @if (previewIsVideo()) {
+              <video [src]="preview()!" class="file-drop__preview" muted preload="metadata" aria-label="Vista previa"></video>
+            } @else {
+              <img [src]="preview()!" alt="Vista previa" class="file-drop__preview" />
+            }
             <span class="file-drop__change">Cambiar archivo</span>
           } @else {
             <mat-icon aria-hidden="true">cloud_upload</mat-icon>
@@ -45,29 +49,37 @@
           <textarea matInput formControlName="descripcion" rows="3"></textarea>
         </mat-form-field>
 
-        <mat-checkbox formControlName="publicar" class="upload-form__checkbox">
-          Publicar automáticamente en Facebook e Instagram
-        </mat-checkbox>
+        @if (!editing()) {
+          <mat-checkbox formControlName="publicar" class="upload-form__checkbox">
+            Publicar automáticamente en Facebook e Instagram
+          </mat-checkbox>
+        } @else if (editing()!.published) {
+          <p class="info-text">Los cambios se verán solo en el sitio web, no en Facebook ni Instagram.</p>
+        }
 
-        <button
-          mat-raised-button
-          type="submit"
-          class="upload-form__submit"
-          [disabled]="uploading() || form.invalid || !preview()"
-          aria-label="Subir contenido"
-        >
-          @if (uploading()) {
-            <ng-container>
-              <mat-icon class="spin">sync</mat-icon>
-              Subiendo…
-            </ng-container>
-          } @else {
-            <ng-container>
-              <mat-icon>upload</mat-icon>
-              Subir contenido
-            </ng-container>
+        <div class="upload-form__actions">
+          <button
+            mat-raised-button
+            type="submit"
+            class="upload-form__submit"
+            [disabled]="uploading() || form.invalid || !preview()"
+          >
+            @if (uploading()) {
+              <ng-container>
+                <mat-icon class="spin">sync</mat-icon>
+                {{ editing() ? 'Guardando…' : 'Subiendo…' }}
+              </ng-container>
+            } @else {
+              <ng-container>
+                <mat-icon>{{ editing() ? 'save' : 'upload' }}</mat-icon>
+                {{ editing() ? 'Guardar cambios' : 'Subir contenido' }}
+              </ng-container>
+            }
+          </button>
+          @if (editing()) {
+            <button mat-button type="button" [disabled]="uploading()" (click)="resetForm()">Cancelar</button>
           }
-        </button>
+        </div>
       </form>
     </section>
 
@@ -121,6 +133,15 @@
                     Publicar con IA
                   </button>
                 }
+                <button
+                  mat-icon-button
+                  class="post-card__btn--edit"
+                  [disabled]="uploading()"
+                  (click)="startEdit(post); formulario.scrollIntoView({ behavior: 'smooth' })"
+                  [attr.aria-label]="'Editar ' + post.titulo"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
                 <button
                   mat-icon-button
                   class="post-card__btn--delete"

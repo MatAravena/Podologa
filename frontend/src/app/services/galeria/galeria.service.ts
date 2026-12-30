@@ -35,6 +35,11 @@ export class GaleriaService {
     return this.http.post<GaleriaPost>(`${this.base}/galeria`, data);
   }
 
+  /** PATCH /galeria/{id} — edit texts and, if `file` is included, replace the media. Admin only. */
+  editar(id: number, data: FormData): Observable<GaleriaPost> {
+    return this.http.patch<GaleriaPost>(`${this.base}/galeria/${id}`, data);
+  }
+
   /** POST /galeria/{id}/generar-caption — AI caption draft. Admin only. */
   generarCaption(id: number, body: { tono: string | null; contexto_extra: string | null }): Observable<CaptionOut> {
     return this.http.post<CaptionOut>(`${this.base}/galeria/${id}/generar-caption`, body);

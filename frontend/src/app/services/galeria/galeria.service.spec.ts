@@ -44,6 +44,15 @@ describe('GaleriaService', () => {
     req.flush(MOCK);
   });
 
+  it('editar should PATCH multipart to /galeria/{id}', () => {
+    const fd = new FormData();
+    service.editar(1, fd).subscribe();
+    const req = httpMock.expectOne(`${environment.apiUrl}/galeria/1`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toBe(fd);
+    req.flush(MOCK);
+  });
+
   it('generarCaption should POST /galeria/{id}/generar-caption', () => {
     const body = { tono: 'cálido', contexto_extra: null };
     service.generarCaption(1, body).subscribe();
