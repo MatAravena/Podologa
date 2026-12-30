@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from typing import List
@@ -15,6 +16,8 @@ from models import GaleriaPost, User
 from schemas import GaleriaPostOut
 from social.caption_generator import generate_caption
 from social.meta import publish_to_all_accounts
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/galeria", tags=["galeria"])
 
@@ -98,6 +101,10 @@ def _delete_from_cloudinary(media_url: str, media_type: str) -> None:
 def _do_social_publish(post_id: int, media_url: str, caption: str, media_type: str, db: Session) -> None:
     """Background task: publish to social media and save post IDs."""
     results = publish_to_all_accounts(media_url, caption, media_type)  # type: ignore[arg-type]
+
+    for r in results:
+        if "error" in r:
+            log.warning("Social publish failed for post %s on %s: %s", post_id, r.get("platform"), r["error"])
 
     fb_id = next((r.get("id") for r in results if r.get("platform") == "facebook" and "id" in r), None)
     ig_id = next((r.get("id") for r in results if r.get("platform") == "instagram" and "id" in r), None)

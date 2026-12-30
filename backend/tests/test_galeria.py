@@ -116,13 +116,15 @@ def test_publicar_post(client, auth_headers, post):
     pub.assert_called_once()
 
 
-def test_publicar_all_fail_keeps_unpublished(client, auth_headers, db, post):
+def test_publicar_all_fail_keeps_unpublished(client, auth_headers, db, post, caplog):
     with patch("routers.galeria.publish_to_all_accounts", return_value=[
         {"platform": "facebook", "error": "x"}, {"platform": "instagram", "error": "x"},
     ]):
         client.post(f"/galeria/{post.id}/publicar", json={}, headers=auth_headers)
     db.refresh(post)
     assert post.published is False
+    assert "on facebook: x" in caplog.text
+    assert "on instagram: x" in caplog.text
 
 
 def test_meta_resolves_page_id_placeholders(monkeypatch):
