@@ -97,6 +97,9 @@ def publish_to_all_accounts(
         token_env_name = account.get("access_token_env", "")
         token = os.getenv(token_env_name) or getattr(settings, token_env_name, "")
         page_id = account.get("page_id", "")
+        if page_id.startswith("${") and page_id.endswith("}"):
+            var = page_id[2:-1]
+            page_id = os.getenv(var) or getattr(settings, var, "") or page_id
 
         if not token or not page_id or page_id.startswith("${"):
             results.append({

@@ -296,3 +296,6 @@ DEPLOY-ADMIN-NOTES.txt
 backend/GOOGLE-CALENDAR-SETUP.md
 TODO-CLAUDE.md
 TODO-CLAUDE.md
+
+# new library graphify
+/graphify-out/*

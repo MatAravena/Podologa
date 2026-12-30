@@ -103,7 +103,7 @@ def _do_social_publish(post_id: int, media_url: str, caption: str, media_type: s
     ig_id = next((r.get("id") for r in results if r.get("platform") == "instagram" and "id" in r), None)
 
     post = db.query(GaleriaPost).filter(GaleriaPost.id == post_id).first()
-    if post:
+    if post and (fb_id or ig_id):
         post.published = True
         if fb_id:
             post.fb_post_id = str(fb_id)

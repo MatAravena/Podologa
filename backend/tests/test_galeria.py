@@ -116,6 +116,29 @@ def test_publicar_post(client, auth_headers, post):
     pub.assert_called_once()
 
 
+def test_publicar_all_fail_keeps_unpublished(client, auth_headers, db, post):
+    with patch("routers.galeria.publish_to_all_accounts", return_value=[
+        {"platform": "facebook", "error": "x"}, {"platform": "instagram", "error": "x"},
+    ]):
+        client.post(f"/galeria/{post.id}/publicar", json={}, headers=auth_headers)
+    db.refresh(post)
+    assert post.published is False
+
+
+def test_meta_resolves_page_id_placeholders(monkeypatch):
+    from social import meta
+    monkeypatch.setenv("FB_PAGE_ID", "111")
+    monkeypatch.setenv("FB_PAGE_ACCESS_TOKEN", "t")
+    monkeypatch.setenv("IG_BUSINESS_ACCOUNT_ID", "222")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "t")
+    with patch.object(meta, "_post_to_facebook", return_value={"platform": "facebook", "id": "f"}) as fb, \
+         patch.object(meta, "_post_to_instagram", return_value={"platform": "instagram", "id": "i"}) as ig:
+        results = meta.publish_to_all_accounts("https://x/y.jpg", "hola")
+    assert fb.call_args.args[0] == "111"
+    assert ig.call_args.args[0] == "222"
+    assert all("error" not in r for r in results)
+
+
 def test_publicar_post_404(client, auth_headers):
     resp = client.post("/galeria/9999/publicar", json={}, headers=auth_headers)
     assert resp.status_code == 404
