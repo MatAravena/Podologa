@@ -8,10 +8,13 @@ Unlike the appointment flow (`citas_notify`), this is **synchronous and returns 
 per-channel result** so the admin gets immediate feedback like
 "Email enviado ✓, WhatsApp falló — número inválido".
 """
+import logging
 from datetime import date
 
 from notifications.mailer import send_nota_resumen
 from whatsapp.cloud_api import send_text
+
+log = logging.getLogger(__name__)
 
 # Human-readable labels for note types (mirrors the frontend TIPOS_NOTA).
 TIPO_LABELS = {
@@ -109,6 +112,7 @@ def notificar_resumen(
                     "detalle": f"Email enviado a {email}.",
                 })
             except Exception as exc:  # noqa: BLE001
+                log.error("Patient summary email failed: %s", exc)
                 resultados.append({
                     "canal": "email", "enviado": False,
                     "detalle": f"Falló el envío de email: {exc}",
@@ -129,6 +133,7 @@ def notificar_resumen(
                     "detalle": "Mensaje de WhatsApp enviado.",
                 })
             except Exception as exc:  # noqa: BLE001
+                log.error("Patient summary WhatsApp failed: %s", exc)
                 resultados.append({
                     "canal": "whatsapp", "enviado": False,
                     "detalle": f"Falló el envío de WhatsApp: {exc}",

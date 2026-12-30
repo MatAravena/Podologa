@@ -5,9 +5,13 @@ Used by the booking endpoint (welcome message) and the scheduler
 (48h confirmation request + 24h follow-up). Each function is best-effort:
 failures in one channel never raise, so booking/scheduling never breaks.
 """
+import logging
+
 from config import settings
 from notifications.mailer import send_confirmacion_request as _email_confirm_request
 from whatsapp.cloud_api import send_text
+
+log = logging.getLogger(__name__)
 
 
 def _clean_phone(telefono: str | None) -> str | None:
@@ -41,7 +45,7 @@ def send_welcome(
             from notifications.mailer import send_confirmation
             send_confirmation(to_email=email, nombre=first, servicio=servicio, fecha=fecha, hora=hora)
         except Exception as exc:  # noqa: BLE001
-            print(f"[notify] welcome email failed: {exc}")
+            log.error("Welcome email failed: %s", exc)
 
     phone = _clean_phone(telefono)
     if phone:
@@ -56,7 +60,7 @@ def send_welcome(
         try:
             send_text(phone, msg)
         except Exception as exc:  # noqa: BLE001
-            print(f"[notify] welcome whatsapp failed: {exc}")
+            log.error("Welcome WhatsApp failed: %s", exc)
 
 
 # ── Confirmation request (48h before, and 24h follow-up) ───────────────────────
@@ -78,7 +82,7 @@ def send_confirmacion_request(
                 fecha=fecha, hora=hora, confirm_url=url,
             )
         except Exception as exc:  # noqa: BLE001
-            print(f"[notify] confirm-request email failed: {exc}")
+            log.error("Confirmation-request email failed: %s", exc)
 
     phone = _clean_phone(telefono)
     if phone:
@@ -97,4 +101,4 @@ def send_confirmacion_request(
         try:
             send_text(phone, msg)
         except Exception as exc:  # noqa: BLE001
-            print(f"[notify] confirm-request whatsapp failed: {exc}")
+            log.error("Confirmation-request WhatsApp failed: %s", exc)

@@ -987,6 +987,12 @@
 .testimonials {
   background: $bg-white;
 
+  &__estado {
+    font-family: $font-body;
+    color: $text-mid;
+    margin-bottom: $s6;
+  }
+
   &__summary {
     display: flex;
     align-items: center;

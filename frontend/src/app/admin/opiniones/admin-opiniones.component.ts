@@ -13,6 +13,7 @@ import { MatInputModule }     from '@angular/material/input';
 import { MatIconModule }      from '@angular/material/icon';
 import { MatSelectModule }    from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
 
 import { AdminAuthService }    from '../admin-auth/admin-auth.service';
@@ -49,6 +50,7 @@ export class AdminOpinionesComponent implements OnInit {
 
   readonly opiniones  = signal<OpinionApi[]>([]);
   readonly loading    = signal(true);
+  readonly loadError  = signal(false);
   readonly deleting   = signal<number | null>(null);
   readonly saving     = signal(false);
   readonly editing    = signal<OpinionApi | null>(null);
@@ -68,12 +70,22 @@ export class AdminOpinionesComponent implements OnInit {
     this.loadOpiniones();
   }
 
-  private loadOpiniones(): void {
-    this.opinionesService.listarAdmin().pipe(
-      catchError(() => of([] as OpinionApi[]))
-    ).subscribe(list => {
-      this.opiniones.set(list);
-      this.loading.set(false);
+  loadOpiniones(): void {
+    this.loading.set(true);
+    this.loadError.set(false);
+    this.opinionesService.listarAdmin().subscribe({
+      next: list => {
+        this.opiniones.set(list);
+        this.loading.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.loading.set(false);
+        this.loadError.set(true);
+        if (err.status === 401) {
+          this.snack.open('Sesión expirada. Inicia sesión de nuevo.', 'Cerrar', { duration: 4000 });
+          this.auth.logout();
+        }
+      },
     });
   }
 

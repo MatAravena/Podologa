@@ -179,7 +179,7 @@ def _create_calendar_event(db: Session, cita: Cita, paciente_nombre: str | None,
     try:
         event_id = calendar_service.find_event(cita.fecha, cita.hora, cita.paciente.nombre)
     except Exception as exc:  # noqa: BLE001
-        log.warning("Calendar search failed for cita %s: %s", cita.id, exc)
+        log.error("Calendar search failed for cita %s: %s", cita.id, exc)
         return False  # creating blindly could duplicate
     if event_id and db.query(Cita.id).filter(Cita.google_event_id == event_id).first():
         event_id = None  # belongs to another cita

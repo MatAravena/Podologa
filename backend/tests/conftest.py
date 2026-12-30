@@ -10,10 +10,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from config import settings
 from auth import create_access_token, hash_password
 from database import get_db
 from main import app
 from models import Base, User
+
+settings.DEV_ALERT_EMAIL = ""  # tests must never email anyone, whatever the local .env says
 
 # ── In-memory SQLite engine for tests ─────────────────────────────────────────
 # StaticPool forces all connections to reuse the same in-memory DB so that

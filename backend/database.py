@@ -8,6 +8,7 @@ engine = create_engine(
     pool_pre_ping=True,      # verifica conexión antes de usarla
     pool_size=5,
     max_overflow=10,
+    hide_parameters=True,    # errors are emailed: keep patient data out of them
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

@@ -81,7 +81,9 @@
     <div class="op-header">
       <h1 class="op-header__title">
         Opiniones
-        <span class="op-header__count">({{ opiniones().length }})</span>
+        @if (!loading() && !loadError()) {
+          <span class="op-header__count">({{ opiniones().length }})</span>
+        }
       </h1>
       <button mat-raised-button class="op-header__add-btn" (click)="startCreate()">
         <mat-icon>add</mat-icon> Nueva opinión
@@ -90,6 +92,11 @@
 
     @if (loading()) {
       <p class="info-text">Cargando…</p>
+    } @else if (loadError()) {
+      <div class="info-text" role="alert">
+        <p>No se pudieron cargar las opiniones. Siguen guardadas: es un problema de conexión con el servidor.</p>
+        <button mat-stroked-button (click)="loadOpiniones()">Reintentar</button>
+      </div>
     } @else if (opiniones().length === 0) {
       <p class="info-text">No hay opiniones publicadas aún.</p>
     } @else {

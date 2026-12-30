@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser, NgOptimizedImage, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, of, retry, timer } from 'rxjs';
 import {
   ReactiveFormsModule,
   FormBuilder,
@@ -141,6 +141,8 @@ export class HomeComponent implements OnInit {
 
   // ── Opiniones (real data from the backend) ───────────────────────
   private readonly _opiniones = signal<OpinionPublica[]>([]);
+  readonly cargandoOpiniones = signal(true);
+  readonly errorOpiniones    = signal(false);
 
   /** Opinions mapped to the card view model, newest first. */
   readonly testimonios = computed<TestimonioView[]>(() => {
@@ -199,9 +201,25 @@ export class HomeComponent implements OnInit {
       this.form.setControl('serviciosGroup', this.buildServiciosGroup(list.map(s => s.nombre)));
     });
 
+    this.cargarOpiniones();
+  }
+
+  cargarOpiniones(): void {
+    this.cargandoOpiniones.set(true);
+    this.errorOpiniones.set(false);
     this.opinionesService.listar().pipe(
-      catchError(() => of([] as OpinionPublica[]))
-    ).subscribe(list => this._opiniones.set(list));
+      // Waits 2 + 4 + 6 s: covers a backend restart
+      retry({ count: 3, delay: (_err, intento) => timer(intento * 2000) }),
+    ).subscribe({
+      next: list => {
+        this._opiniones.set(list);
+        this.cargandoOpiniones.set(false);
+      },
+      error: () => {
+        this.errorOpiniones.set(true);
+        this.cargandoOpiniones.set(false);
+      },
+    });
   }
 
   servicioId(nombre: string): number | null {

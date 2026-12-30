@@ -104,7 +104,7 @@ def _do_social_publish(post_id: int, media_url: str, caption: str, media_type: s
 
     for r in results:
         if "error" in r:
-            log.warning("Social publish failed for post %s on %s: %s", post_id, r.get("platform"), r["error"])
+            log.error("Social publish failed for post %s on %s: %s", post_id, r.get("platform"), r["error"])
 
     fb_id = next((r.get("id") for r in results if r.get("platform") == "facebook" and "id" in r), None)
     ig_id = next((r.get("id") for r in results if r.get("platform") == "instagram" and "id" in r), None)

@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "contacto@libelula.cl"
 
+    # ── Developer alerts (see alerts.py) ──────────────────────────────────────
+    DEV_ALERT_EMAIL: str = ""     # who gets error emails; empty = disabled
+    RESEND_API_KEY: str = ""      # sends over HTTPS; empty = use SMTP
+    # Resend's shared sender only delivers to the Resend account's own address.
+    ALERT_FROM: str = "Libélula Alertas <onboarding@resend.dev>"
+
     # ── Google Calendar ───────────────────────────────────────────────────────
     GOOGLE_CALENDAR_ID: str = ""          # "primary" or specific calendar ID
     GOOGLE_CLIENT_ID: str = ""

@@ -3,8 +3,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from alerts import ErrorAlertMiddleware, setup_alerts
 from config import settings
-from routers import auth, citas, configuracion, disponibilidad, disponibilidad_admin, galeria, opiniones, pacientes, promociones, servicios, webhook
+from routers import auth, citas, configuracion, disponibilidad, disponibilidad_admin, errores, galeria, opiniones, pacientes, promociones, servicios, webhook
 from scheduler import start_scheduler, stop_scheduler
 
 IS_PROD = settings.APP_ENV.lower() in ("production", "prod")
@@ -19,6 +20,7 @@ if IS_PROD and (settings.SECRET_KEY == "changeme" or len(settings.SECRET_KEY) < 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    setup_alerts()
     start_scheduler()
     yield
     stop_scheduler()
@@ -32,6 +34,9 @@ app = FastAPI(
     redoc_url=None if IS_PROD else "/redoc",
     lifespan=lifespan,
 )
+
+# ── Error alerts (added before CORS so it runs inside it) ─────────────────────
+app.add_middleware(ErrorAlertMiddleware)
 
 # ── CORS (origins read from config/app.json — never "*") ──────────────────────
 # Exact origins (localhost dev) plus a regex for the Vercel frontend
@@ -71,6 +76,7 @@ app.include_router(opiniones.admin_router)
 app.include_router(pacientes.router)
 app.include_router(promociones.router)
 app.include_router(galeria.router)
+app.include_router(errores.router)
 app.include_router(webhook.router)
 
 

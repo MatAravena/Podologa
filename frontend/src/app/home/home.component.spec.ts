@@ -11,6 +11,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
+import { vi } from 'vitest';
+
 import { HomeComponent } from './home.component';
 
 const SERVICIO_NOMBRES = ['Podología', 'Reiki', 'Reflexología', 'Esencias Florales', 'Auriculoterapia', 'Masajes Linfáticos', 'Tuina'];
@@ -51,6 +53,28 @@ describe('HomeComponent (global page test)', () => {
 
   it('should create the component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('retries, then shows an error with a retry button instead of "0 opiniones"', () => {
+    vi.useFakeTimers();
+    try {
+      const esOpiniones = (r: { method: string; url: string }) => r.method === 'GET' && r.url.endsWith('/opiniones');
+      component.cargarOpiniones();
+      for (const espera of [2000, 4000, 6000, 0]) {
+        http.expectOne(esOpiniones).flush(null, { status: 503, statusText: 'x' });
+        vi.advanceTimersByTime(espera);
+      }
+      fixture.detectChanges();
+      const aviso = el.querySelector('.testimonials [role="alert"]') as HTMLElement;
+      expect(aviso.textContent).toContain('No pudimos cargar las opiniones');
+      expect(el.textContent).not.toContain('(0 opiniones)');
+
+      aviso.querySelector('button')!.click();
+      http.expectOne(esOpiniones).flush([]);
+      expect(component.errorOpiniones()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // ── Section presence ──────────────────────────────────────────────────────

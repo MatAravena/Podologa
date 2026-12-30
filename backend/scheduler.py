@@ -130,7 +130,7 @@ def _send_reminders() -> None:
                 try:
                     send_text(phone, mensaje)
                 except Exception as exc:  # noqa: BLE001
-                    print(f"[Scheduler] WhatsApp reminder failed for cita {cita.id}: {exc}")
+                    log.error("WhatsApp reminder failed for cita %s: %s", cita.id, exc)
 
             # Email reminder
             if paciente.email:
@@ -143,7 +143,7 @@ def _send_reminders() -> None:
                         hora=hora_str,
                     )
                 except Exception as exc:  # noqa: BLE001
-                    print(f"[Scheduler] Email reminder failed for cita {cita.id}: {exc}")
+                    log.error("Email reminder failed for cita %s: %s", cita.id, exc)
 
     finally:
         db.close()

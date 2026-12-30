@@ -50,6 +50,28 @@ describe('AdminOpinionesComponent', () => {
     expect(component.loading()).toBe(false);
   });
 
+  it('shows an error with retry instead of an empty list when loading fails', () => {
+    const url = `${environment.apiUrl}/admin/opiniones`;
+    const el = fixture.nativeElement as HTMLElement;
+    component.loadOpiniones();
+    httpMock.expectOne(url).flush(null, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('No se pudieron cargar las opiniones');
+    expect(el.textContent).not.toContain('No hay opiniones publicadas');
+
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
+    httpMock.expectOne(url).flush(MOCK_OPINIONES);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('María');
+  });
+
+  it('logs out when the session has expired', () => {
+    authSpy.logout.mockClear();
+    component.loadOpiniones();
+    httpMock.expectOne(`${environment.apiUrl}/admin/opiniones`).flush(null, { status: 401, statusText: 'x' });
+    expect(authSpy.logout).toHaveBeenCalled();
+  });
+
   it('should start with deleting=null', () => {
     expect(component.deleting()).toBeNull();
   });

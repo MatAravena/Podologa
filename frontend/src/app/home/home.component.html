@@ -227,57 +227,66 @@
     <span class="section-label">Lo que dicen</span>
     <h2 class="section-title">Opiniones de<br>nuestras <em>pacientes</em></h2>
 
-    <!-- Global rating summary -->
-    <div class="testimonials__summary" aria-label="Calificación promedio">
-      <app-star-rating
-        [value]="promedioCalificacion()"
-        [showLabel]="true"
-      />
-      <span class="testimonials__summary-count">
-        ({{ totalTestimonios() }} opiniones)
-      </span>
-    </div>
+    @if (cargandoOpiniones()) {
+      <p class="testimonials__estado" role="status">Cargando opiniones…</p>
+    } @else if (errorOpiniones()) {
+      <div class="testimonials__estado" role="alert">
+        <p>No pudimos cargar las opiniones en este momento.</p>
+        <button mat-stroked-button class="btn-outline-pink" (click)="cargarOpiniones()">Reintentar</button>
+      </div>
+    } @else {
+      <!-- Global rating summary -->
+      <div class="testimonials__summary" aria-label="Calificación promedio">
+        <app-star-rating
+          [value]="promedioCalificacion()"
+          [showLabel]="true"
+        />
+        <span class="testimonials__summary-count">
+          ({{ totalTestimonios() }} opiniones)
+        </span>
+      </div>
 
-    <!-- Testimonials grid -->
-    <div class="testimonials__grid" role="list">
-      @for (t of testimonios(); track t.id) {
-        <article class="t-card" role="listitem">
+      <!-- Testimonials grid -->
+      <div class="testimonials__grid" role="list">
+        @for (t of testimonios(); track t.id) {
+          <article class="t-card" role="listitem">
 
-          <!-- Header: avatar + name + date -->
-          <div class="t-card__header">
-            <div class="t-card__avatar" aria-hidden="true">
-              @if (t.fotoUrl) {
-                <img [src]="t.fotoUrl" [alt]="t.nombre + ' ' + t.apellido" class="t-card__avatar-img" />
-              } @else {
-                <span class="t-card__avatar-initial">
-                  {{ t.nombre.charAt(0) }}{{ t.apellido.charAt(0) }}
-                </span>
+            <!-- Header: avatar + name + date -->
+            <div class="t-card__header">
+              <div class="t-card__avatar" aria-hidden="true">
+                @if (t.fotoUrl) {
+                  <img [src]="t.fotoUrl" [alt]="t.nombre + ' ' + t.apellido" class="t-card__avatar-img" />
+                } @else {
+                  <span class="t-card__avatar-initial">
+                    {{ t.nombre.charAt(0) }}{{ t.apellido.charAt(0) }}
+                  </span>
+                }
+              </div>
+              <div class="t-card__meta">
+                <span class="t-card__name">{{ t.nombre }} {{ t.apellido }}</span>
+                <time class="t-card__date" [attr.datetime]="t.fecha">
+                  {{ t.fecha | date:'d MMM yyyy' }}
+                </time>
+              </div>
+            </div>
+
+            <!-- Stars -->
+            <app-star-rating [value]="t.calificacion" class="t-card__stars" />
+
+            <!-- Comment -->
+            <p class="t-card__comment">"{{ t.comentario }}"</p>
+
+            <!-- Services used -->
+            <div class="t-card__services" aria-label="Servicios utilizados">
+              @for (s of t.servicios; track s) {
+                <span class="t-card__service-tag">{{ s }}</span>
               }
             </div>
-            <div class="t-card__meta">
-              <span class="t-card__name">{{ t.nombre }} {{ t.apellido }}</span>
-              <time class="t-card__date" [attr.datetime]="t.fecha">
-                {{ t.fecha | date:'d MMM yyyy' }}
-              </time>
-            </div>
-          </div>
 
-          <!-- Stars -->
-          <app-star-rating [value]="t.calificacion" class="t-card__stars" />
-
-          <!-- Comment -->
-          <p class="t-card__comment">"{{ t.comentario }}"</p>
-
-          <!-- Services used -->
-          <div class="t-card__services" aria-label="Servicios utilizados">
-            @for (s of t.servicios; track s) {
-              <span class="t-card__service-tag">{{ s }}</span>
-            }
-          </div>
-
-        </article>
-      }
-    </div>
+          </article>
+        }
+      </div>
+    }
 
     <!-- CTA to review form -->
     <a
