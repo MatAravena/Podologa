@@ -65,6 +65,19 @@ describe('AdminOpinionesComponent', () => {
     expect(el.textContent).toContain('María');
   });
 
+  it('shows loading without a false count, and says so when there really are none', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    component.loadOpiniones();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Cargando');
+    expect(el.querySelector('.op-header__count')).toBeNull();
+
+    httpMock.expectOne(`${environment.apiUrl}/admin/opiniones`).flush([]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('No hay opiniones publicadas');
+    expect(el.querySelector('.op-header__count')?.textContent).toContain('(0)');
+  });
+
   it('logs out when the session has expired', () => {
     authSpy.logout.mockClear();
     component.loadOpiniones();

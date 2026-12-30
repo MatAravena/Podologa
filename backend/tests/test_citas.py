@@ -418,6 +418,17 @@ class TestSyncCita:
                 sync_cita(db, cita_id)
         cal.delete_event.assert_called_once_with("evt-orphan")
 
+    def test_failed_calendar_search_is_logged_as_error(self, db, caplog):
+        """e.g. an expired Google token: the developer must be emailed, and no event duplicated."""
+        from routers.citas import sync_cita
+
+        cita_id = _seed_cita(db, _seed_servicio(db)).id
+        with patch("routers.citas.calendar_service") as cal:
+            cal.find_event.side_effect = RuntimeError("token expirado")
+            assert sync_cita(db, cita_id) is False
+        cal.create_event.assert_not_called()
+        assert any(r.levelname == "ERROR" and "Calendar search failed" in r.message for r in caplog.records)
+
     def test_failed_reschedule_is_remembered_and_retried(self, client, auth_headers, db):
         from routers.citas import sync_cita
 

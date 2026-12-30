@@ -125,6 +125,7 @@ def test_publicar_all_fail_keeps_unpublished(client, auth_headers, db, post, cap
     assert post.published is False
     assert "on facebook: x" in caplog.text
     assert "on instagram: x" in caplog.text
+    assert {r.levelname for r in caplog.records if "Social publish" in r.message} == {"ERROR"}  # emailed
 
 
 def test_meta_resolves_page_id_placeholders(monkeypatch):

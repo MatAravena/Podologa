@@ -5,6 +5,8 @@ Tests for the manual patient notification feature:
 """
 from datetime import date
 
+from unittest.mock import patch
+
 import pytest
 
 from models import NotaPaciente, Paciente
@@ -174,3 +176,17 @@ def test_notificar_canales_vacios_422(client, auth_headers, paciente_con_notas):
         headers=auth_headers,
     )
     assert resp.status_code == 422
+
+
+def test_notificar_fallos_se_informan_y_se_registran(client, auth_headers, paciente_con_notas, caplog):
+    with patch("notifications.pacientes_notify.send_nota_resumen", side_effect=OSError("smtp")), \
+         patch("notifications.pacientes_notify.send_text", side_effect=OSError("wa")):
+        resp = client.post(
+            f"/admin/pacientes/{paciente_con_notas.id}/notificar",
+            json={"canales": ["email", "whatsapp"]},
+            headers=auth_headers,
+        )
+    assert resp.status_code == 200
+    assert all(r["enviado"] is False for r in resp.json()["resultados"])
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert errors == ["Patient summary email failed: smtp", "Patient summary WhatsApp failed: wa"]

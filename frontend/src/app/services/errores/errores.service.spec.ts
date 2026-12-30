@@ -1,10 +1,11 @@
-import { ErrorHandler } from '@angular/core';
+import { ErrorHandler, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { vi } from 'vitest';
 
-import { AppErrorHandler, erroresInterceptor } from './errores.service';
+import { appConfig } from '../../config';
+import { AppErrorHandler, ErroresService, erroresInterceptor } from './errores.service';
 import { environment } from '../../../environments/environment';
 
 const api = environment.apiUrl;
@@ -48,6 +49,24 @@ describe('Error reporting', () => {
     report.flush(null);
   });
 
+  it('explains a server that does not answer', () => {
+    http.get(`${api}/servicios`).subscribe({ error: () => undefined });
+    mock.expectOne(`${api}/servicios`).error(new ProgressEvent('error'));
+    const report = mock.expectOne(`${api}/errores`);
+    expect(report.request.body).toMatchObject({ accion: 'GET /servicios', estado: 0 });
+    expect(report.request.body.detalle).toContain('Sin respuesta del servidor');
+    report.flush(null);
+  });
+
+  it('includes the page and stays within the limits the backend accepts', () => {
+    TestBed.inject(ErroresService).reportar({ accion: 'a'.repeat(999), estado: null, detalle: 'd'.repeat(9999) });
+    const report = mock.expectOne(`${api}/errores`);
+    const { accion, detalle, pagina } = report.request.body;
+    expect([accion.length, detalle.length]).toEqual([300, 3000]);
+    expect(pagina).toBe(location.pathname);
+    report.flush(null);
+  });
+
   it('does not report normal answers, 500s already emailed, or other sites', () => {
     for (const status of [401, 409, 429, 500]) fail(status);
     http.get('https://otro.cl/x').subscribe({ error: () => undefined });
@@ -70,5 +89,26 @@ describe('Error reporting', () => {
     const report = mock.expectOne(`${api}/errores`);
     expect(report.request.body.detalle).toContain('se rompió');
     report.flush(null);
+  });
+});
+
+describe('Error reporting setup', () => {
+  it('is connected in the real app config', () => {
+    TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
+    const mock = TestBed.inject(HttpTestingController);
+    expect(TestBed.inject(ErrorHandler)).toBeInstanceOf(AppErrorHandler);
+
+    TestBed.inject(HttpClient).get(`${api}/admin/opiniones`).subscribe({ error: () => undefined });
+    mock.expectOne(`${api}/admin/opiniones`).flush(null, { status: 404, statusText: 'x' });
+    mock.expectOne(`${api}/errores`).flush(null);
+    mock.verify();
+  });
+
+  it('sends nothing while the site is being built on the server', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: PLATFORM_ID, useValue: 'server' }],
+    });
+    TestBed.inject(ErroresService).reportar({ accion: 'x', estado: null, detalle: '' });
+    TestBed.inject(HttpTestingController).expectNone(`${api}/errores`);
   });
 });

@@ -77,6 +77,32 @@ describe('HomeComponent (global page test)', () => {
     }
   });
 
+  it('shows a loading message, then the reviews if a retry succeeds', () => {
+    vi.useFakeTimers();
+    try {
+      const esOpiniones = (r: { method: string; url: string }) => r.method === 'GET' && r.url.endsWith('/opiniones');
+      const seccion = el.querySelector('.testimonials') as HTMLElement;
+      component.cargarOpiniones();
+      fixture.detectChanges();
+      expect(seccion.textContent).toContain('Cargando opiniones');
+      expect(seccion.textContent).not.toContain('(0 opiniones)');
+
+      http.expectOne(esOpiniones).flush(null, { status: 503, statusText: 'x' });
+      vi.advanceTimersByTime(2000);
+      http.expectOne(esOpiniones).flush([{
+        id: 1, nombre: 'Ana', apellido: 'Soto', foto_url: null, texto: 'Muy buena atención', puntuacion: 4,
+        servicios_ids: '[2]', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
+      }]);
+      fixture.detectChanges();
+      expect(seccion.textContent).toContain('(1 opiniones)');
+      expect(seccion.textContent).toContain('Muy buena atención');
+      expect(seccion.textContent).toContain('Reiki');
+      expect(seccion.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // ── Section presence ──────────────────────────────────────────────────────
 
   it('should render Hero section', () => {

@@ -1,7 +1,8 @@
 import logging
+from unittest.mock import patch
 
 import pytest
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
 
 import alerts
@@ -44,6 +45,33 @@ def test_unhandled_error_is_emailed_with_traceback_and_answers_500(sent):
     assert secret not in body and "ana@test.cl" not in body
 
 
+def test_background_task_error_is_emailed_after_the_answer(sent):
+    app = FastAPI()
+    app.add_middleware(alerts.ErrorAlertMiddleware)
+
+    def tarea():
+        raise RuntimeError("falló después de responder")
+
+    @app.post("/x")
+    def ok(tasks: BackgroundTasks):
+        tasks.add_task(tarea)
+        return {"ok": True}
+
+    resp = TestClient(app, raise_server_exceptions=False).post("/x")
+
+    assert resp.json() == {"ok": True}  # the visitor's answer is untouched
+    assert len(sent) == 1 and "falló después de responder" in sent[0][1]
+    # The original error goes on; answering a second time would raise a different one.
+    with pytest.raises(RuntimeError, match="falló después de responder"):
+        TestClient(app).post("/x")
+
+
+def test_expected_http_errors_are_not_emailed(client, sent):
+    assert client.get("/admin/opiniones").status_code == 401
+    assert client.post("/opiniones", json={}).status_code == 422
+    assert sent == []
+
+
 def test_repeated_errors_send_one_email_and_warnings_none(sent):
     log = logging.getLogger("t.repeat")
     for _ in range(5):
@@ -79,6 +107,68 @@ def test_failed_sending_does_not_raise_or_loop(sent, monkeypatch):
     assert len(sent) == 1
 
 
+def test_same_error_is_emailed_again_after_an_hour(sent, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(alerts.time, "monotonic", lambda: now[0])
+    log = logging.getLogger("t.hour")
+    for elapsed in (0, alerts.REPEAT_AFTER - 1, 1):
+        now[0] += elapsed
+        log.error("mismo error")
+    assert len(sent) == 2
+
+
+def test_redact_path_hides_only_tokens():
+    assert alerts.redact_path("/confirmar/" + "a" * 43 + "?x=1") == "/confirmar/[token]"
+    assert alerts.redact_path("/admin/disponibilidad/bloques/12") == "/admin/disponibilidad/bloques/12"
+
+
+def test_falls_back_to_smtp_without_resend(monkeypatch):
+    calls = []
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "")
+    monkeypatch.setattr(settings, "DEV_ALERT_EMAIL", "dev@test.cl")
+    monkeypatch.setattr(alerts, "_send_html", lambda *args: calls.append(args))
+    alerts.send_alert("asunto", "cuerpo")
+    assert calls[0][:2] == ("dev@test.cl", "asunto")
+    assert "cuerpo" in calls[0][2]
+
+
+def test_smtp_send_has_a_timeout(monkeypatch):
+    """Railway drops SMTP silently: without a timeout the thread would hang."""
+    from notifications import mailer
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.test")
+    with patch.object(mailer.smtplib, "SMTP") as smtp:
+        mailer._send_html("dev@test.cl", "asunto", "<p>x</p>", "ALERT")
+    assert smtp.call_args.kwargs["timeout"] > 0
+    smtp.return_value.__enter__.return_value.sendmail.assert_called_once()
+
+
+@pytest.fixture()
+def root_handlers():
+    """Restore the root logger after tests that configure it."""
+    root = logging.getLogger()
+    before = root.handlers[:]
+    yield root
+    root.handlers[:] = before
+
+
+def _alert_handlers(root):
+    return [h for h in root.handlers if isinstance(h, alerts.EmailAlertHandler)]
+
+
+def test_setup_installs_one_handler_when_an_address_is_set(root_handlers, monkeypatch):
+    monkeypatch.setattr(settings, "DEV_ALERT_EMAIL", "dev@test.cl")
+    alerts.setup_alerts()
+    alerts.setup_alerts()
+    assert len(_alert_handlers(root_handlers)) == 1
+
+
+def test_setup_without_address_only_warns(root_handlers, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "DEV_ALERT_EMAIL", "")
+    alerts.setup_alerts()
+    assert _alert_handlers(root_handlers) == []
+    assert "DEV_ALERT_EMAIL is empty" in caplog.text
+
+
 def test_uses_resend_when_configured(monkeypatch):
     calls = []
 
@@ -111,8 +201,25 @@ def test_browser_report_rejects_oversized_text(client):
     assert client.post("/errores", json={"accion": "x" * 301}).status_code == 422
 
 
-def test_500_is_readable_by_the_browser():
-    """The alert middleware must stay inside CORS, or the browser only sees a network error."""
+def test_browser_reports_are_rate_limited(client, sent):
+    codes = [
+        client.post("/errores", json={"accion": "x"}, headers={"X-Forwarded-For": "10.9.9.9"}).status_code
+        for _ in range(21)
+    ]
+    assert codes == [204] * 20 + [429]
+
+
+def test_500_is_readable_by_the_browser(client, sent, monkeypatch):
+    """Without the CORS header the browser hides the 500 and only sees a network error."""
+    from database import get_db
     from main import app
-    names = [m.cls.__name__ for m in app.user_middleware]
-    assert names.index("CORSMiddleware") < names.index("ErrorAlertMiddleware")
+
+    def db_down():
+        raise RuntimeError("db caída")
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, db_down)
+    resp = client.get("/opiniones", headers={"Origin": "http://localhost:4200"})
+
+    assert resp.status_code == 500
+    assert resp.headers["access-control-allow-origin"] == "http://localhost:4200"
+    assert "GET /opiniones failed: RuntimeError" in sent[0][0]

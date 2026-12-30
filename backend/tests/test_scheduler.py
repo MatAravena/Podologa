@@ -130,6 +130,19 @@ class TestSendReminders:
         email.assert_not_called()
 
 
+class TestReminderFailures:
+    def test_failed_reminders_are_logged_as_errors(self, db, servicio, paciente, caplog):
+        """ERROR is what triggers the email to the developer."""
+        _cita(db, servicio, paciente, dias=1, estado=EstadoCita.CONFIRMADA)
+        with patch.object(scheduler, "SessionLocal", TestingSessionLocal), \
+             patch.object(scheduler, "send_text", side_effect=OSError("wa")), \
+             patch.object(scheduler, "send_reminder", side_effect=OSError("smtp")):
+            scheduler._send_reminders()
+        errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+        assert any("WhatsApp reminder failed" in e for e in errors)
+        assert any("Email reminder failed" in e for e in errors)
+
+
 class TestReconciliarCalendar:
     def _run(self, create_event, configured=True):
         with patch.object(scheduler, "SessionLocal", TestingSessionLocal), \
